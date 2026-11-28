@@ -1,4 +1,7 @@
 /* Akanishta &mdash; TALKS & SHORT COURSES widget  [23 Aug 2026: swirl motif option E — opacity .28, 187.5% scale] [23 Aug: "Book your Spot" button; drop-in price moved to the left column; "Online discounts available"]
+   [28 Nov 2026 — v1.7] Public talk buttons at a branch venue (Tewkesbury, Cirencester...) now name the town, as short
+   course buttons already do: "Tewkesbury | Wed | 06/01" (was "Wed | 06/01 | 18:30", so the town was missing).
+   Cheltenham talk buttons are unchanged ("Mon | 04/01 | 18:30"); short course buttons are unchanged.
    [21 Oct 2026 — v1.6] (1) A date with no year takes the year nearest today: January dates typed in the autumn mean next
    January, and a course that ended last month stays in the past. (The New Year course read as January THIS year, so branch
    pages sorted it first and called it "Current classes".) A typed year (dd/mm/yyyy) always wins; the old 120-day roll-forward
@@ -407,9 +410,12 @@
     var lab;
     if(cl.audience) lab = cl.audience;
     else if(isCiren(cl.location) && !isTalk) lab = cl.location;
-    else if(isTalk){                                   // talks: Day | Date | Time
+    else if(isTalk){
       var d0 = splitDates(cl.dates)[0];
-      lab = shortDay(cl.day) + (d0 ? ' | '+shortDMY(d0) : '') + (cl.time ? ' | '+cl.time : '');
+      if(isCiren(cl.location))                         // v1.7 — branch talks: Town | Day | Date
+        lab = [cl.location, shortDay(cl.day), d0 ? shortDMY(d0) : ''].filter(Boolean).join(' | ');
+      else                                             // talks: Day | Date | Time
+        lab = shortDay(cl.day) + (d0 ? ' | '+shortDMY(d0) : '') + (cl.time ? ' | '+cl.time : '');
     } else lab = cl.day+' '+cl.time;
     return '<button class="tab-btn'+(isCiren(cl.location)?' ciren':'')+(on?' on':'')+'" data-i="'+i+'"><span class="pin"></span>'+esc(lab)+'</button>';
   }
