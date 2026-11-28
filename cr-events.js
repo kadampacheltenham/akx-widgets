@@ -1,4 +1,7 @@
-/* Akanishta — Weekend Courses & Retreats widget. v2.6.1 (22 Oct 2026): on-site booking — "Book your Spot" on events from 1 Jan 2027 opens Ticket Tailor's checkout in a pop-up on our page (tt-onsite-booking.js, loaded on demand); the normal link stays as the fallback. v2.5 (21 Oct 2026): "Weekend Retreat" Event Type — teal, shown as the large stand-out card like Special Events (border tinted teal; Special Events keep gold), early bird drops off 14 days before — plus an optional "End date" column for events over more than one day (date tile 9–10 / JAN / SAT–SUN, line "Sat 9 – Sun 10 Jan", listed until the End date has passed; sorted by the start Date). v2.4 (23 Aug 2026: "Book your Spot" button). v2.3 (swirl motif option E). v2.2 (20 Aug 2026): sheet colour overrides — "Title colour" (titles/accent; old "Colour" still accepted; names or hex) + "Background colour" (generated tile background). v2.1: no photo -> generated type graphic (event-graphics.js).
+/* Akanishta — Weekend Courses & Retreats widget. v2.6.2 (28 Nov 2026): the Status cell has TWO states only — an event
+   shows when its Status says Live; Draft, or an EMPTY Status cell, hides it (before, an empty cell counted as Live, so an
+   event published itself unless someone chose Draft). If the tab has no Status column at all, nothing is hidden.
+   v2.6.1 (22 Oct 2026): on-site booking — "Book your Spot" on events from 1 Jan 2027 opens Ticket Tailor's checkout in a pop-up on our page (tt-onsite-booking.js, loaded on demand); the normal link stays as the fallback. v2.5 (21 Oct 2026): "Weekend Retreat" Event Type — teal, shown as the large stand-out card like Special Events (border tinted teal; Special Events keep gold), early bird drops off 14 days before — plus an optional "End date" column for events over more than one day (date tile 9–10 / JAN / SAT–SUN, line "Sat 9 – Sun 10 Jan", listed until the End date has passed; sorted by the start Date). v2.4 (23 Aug 2026: "Book your Spot" button). v2.3 (swirl motif option E). v2.2 (20 Aug 2026): sheet colour overrides — "Title colour" (titles/accent; old "Colour" still accepted; names or hex) + "Background colour" (generated tile background). v2.1: no photo -> generated type graphic (event-graphics.js).
    Reads a public Google Sheet (tabs "Events", "Timetables", "Teachers")
    and renders poster tiles.
    Include with:  <div id="akx-events"></div>
@@ -288,9 +291,11 @@
   }
 
   // ---------- render ----------
+  /* v2.6.2 — the event's Status cell; null means the tab has no Status column (then nothing is hidden) */
+  function statusOf(ev){ for(var k in ev){ if(/^status$/i.test(k)) return ev[k]||''; } return null; }
   function isVisible(ev, today){
     if(!ev['Title']) return false;
-    if(low(ev['Status'])==='draft') return false;
+    var st=statusOf(ev); if(st!==null && !/live/i.test(st)) return false;   // v2.6.2: Live shows; Draft or an empty cell hides
     var sf=parseDate(ev['Show from']); if(sf){sf.setHours(0,0,0,0); if(today<sf) return false;}
     var d=parseDate(ev['Date']); var last=endDateOf(ev,d)||d; if(last){last.setHours(0,0,0,0); if(today>last) return false;}
     return true;
