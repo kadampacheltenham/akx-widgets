@@ -1,6 +1,9 @@
 /* ===========================================================================
    akx branch-pages.js — the whole branch page, from one stub
-   Akanishta Kadampa Buddhist Centre · v2.4 · 21 Oct 2026
+   Akanishta Kadampa Buddhist Centre · v2.5 · 28 Nov 2026
+   v2.5: class times typed into the sheet as real times (not plain text) now show properly on
+   the drop-in card and the "Next class" chip — "18:30". Before, Google's raw value was printed:
+   "Date(1899,11,30,18,30,0)". The time is shown exactly as the sheet shows it. Nothing else changes.
    v2.4: the drop-in card describes the town's CURRENT/NEXT class — the row with the soonest
    upcoming date, skipping Draft courses — not simply the first row in the sheet (Cirencester
    showed a finished September course and "Next class Thu 9 Sep"). Dates with no year now take
@@ -217,10 +220,19 @@
       var j = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1));
       var cols = j.table.cols.map(function (c) { return (c.label || '').trim(); });
       return j.table.rows.map(function (r) {
-        var o = {}; (r.c || []).forEach(function (c, i) { o[cols[i]] = c && c.v != null ? c.v : ''; });
+        var o = {}; (r.c || []).forEach(function (c, i) { o[cols[i]] = cellVal(c); });
         return o;
       });
     });
+  }
+  /* v2.5 — one cell's value. A real TIME cell arrives from Google as "Date(1899,11,30,18,30,0)":
+     use the text the sheet shows ("18:30"), or build it from the hours and minutes if Google
+     sends no text. Every other kind of cell is passed through exactly as before. */
+  function cellVal(c) {
+    if (!c || c.v == null) return '';
+    var g = typeof c.v === 'string' && c.v.match(/^Date\(1899,11,30,(\d+),(\d+)/);
+    if (g) return (c.f != null && String(c.f).trim()) ? String(c.f) : g[1] + ':' + ('0' + g[2]).slice(-2);
+    return c.v;
   }
   var val = function (o, k) { return String(o && o[k] != null ? o[k] : '').trim(); };
 
