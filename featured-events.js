@@ -1,4 +1,7 @@
-/* Akanishta — FEATURED "Coming up" block (v1.3.1, 22 Oct 2026 — on-site booking: Book on talks and events from 1 Jan 2027 opens Ticket Tailor's checkout in a pop-up on our page (tt-onsite-booking.js, loaded on demand); the normal link stays as the fallback. v1.2, 21 Oct 2026 — weekend events: "Weekend Retreat" type (teal) and the optional "End date" column: date range on the tile (9–10 Jan) and in the date line (Sat 9 – Sun 10 Jan), shown until the End date. Fix: the date tile now sits above the generated graphic, whose small type label is hidden when there is a tile (it printed over the date). v1.1, 18 Aug 2026 — Book → goes straight to the booking form; rest of card opens the page)
+/* Akanishta — FEATURED "Coming up" block — v1.3.2, 28 Nov 2026: weekly talks/courses (the "Talks & series" tab) show only
+   when their status cell says Live; Draft or an EMPTY status cell hides them (before, an empty cell counted as Live).
+   Weekend events (the Events sheet) are unchanged. If the tab has no status column at all, nothing is hidden.
+   (v1.3.1, 22 Oct 2026 — on-site booking: Book on talks and events from 1 Jan 2027 opens Ticket Tailor's checkout in a pop-up on our page (tt-onsite-booking.js, loaded on demand); the normal link stays as the fallback. v1.2, 21 Oct 2026 — weekend events: "Weekend Retreat" type (teal) and the optional "End date" column: date range on the tile (9–10 Jan) and in the date line (Sat 9 – Sun 10 Jan), shown until the End date. Fix: the date tile now sits above the generated graphic, whose small type label is hidden when there is a tile (it printed over the date). v1.1, 18 Aug 2026 — Book → goes straight to the booking form; rest of card opens the page)
    Shows the next Featured weekly class (talk / short course) and the next Featured weekend event
    as two "ticket" cards, side by side (stacked on phones).
    Reads: Weekly Classes sheet (tabs "Talks & series" + "Class details" — falls back to old name "Class times", column Featured = yes)
@@ -112,9 +115,11 @@
 
   // ---------- weekly class (talk / short course) ----------
   function colYes(row,col){ var k=Object.keys(row).find(function(h){return low(h)===low(col);}); return k?yes(row[k]):false; }
+  /* v1.3.2 — Live shows; Draft or an empty status cell hides. No status column at all = nothing hidden. */
+  function isLive(it){ for(var k in it){ if(/^status$/i.test(k)) return /live/i.test(it[k]||''); } return true; }
   function pickClass(items, classes, col, filt){
     var t0=today();
-    var live=items.filter(function(it){ if(!(it.title && colYes(it,col) && low(it.status)!=='draft')) return false;
+    var live=items.filter(function(it){ if(!(it.title && colYes(it,col) && isLive(it))) return false;   // v1.3.2: status must say Live
       if(filt==='free' && (window.AKX_GFX.typeOf(it.type)||'')!=='free') return false;
       var sf=parseFull(it.show_from); return !(sf && t0<sf); });
     var out=[];
