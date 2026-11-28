@@ -1,6 +1,9 @@
 /* ===========================================================================
    akx branch-pages.js — the whole branch page, from one stub
-   Akanishta Kadampa Buddhist Centre · v2.5 · 28 Nov 2026
+   Akanishta Kadampa Buddhist Centre · v2.6 · 28 Nov 2026
+   v2.6: the status cell on "Talks & series" has TWO states only — a course counts as published
+   when its status says Live. Draft, or an EMPTY status cell, means not published (before, an
+   empty cell counted as Live).
    v2.5: class times typed into the sheet as real times (not plain text) now show properly on
    the drop-in card and the "Next class" chip — "18:30". Before, Google's raw value was printed:
    "Date(1899,11,30,18,30,0)". The time is shown exactly as the sheet shows it. Nothing else changes.
@@ -272,7 +275,8 @@
   }
   function fmt(d) { return DOW[d.getDay()] + ' ' + d.getDate() + ' ' + MON[d.getMonth()]; }
 
-  /* v2.4 — courses that are published: Talks & series status not Draft, show_from passed.
+  /* v2.4 — courses that are published: Talks & series status Live (v2.6: an empty status
+     cell no longer counts as Live), show_from passed.
      null = the tab couldn't be read, so nothing is filtered (the old behaviour). */
   function liveEventIds(items) {
     if (!items || !items.some(function (o) { return 'status' in o; })) return null;
@@ -280,7 +284,7 @@
     var ids = {};
     items.forEach(function (it) {
       var id = (val(it,'Event ID') || val(it,'id')).toLowerCase(); if (!id) return;
-      var st = val(it,'status'); if (st && !/live/i.test(st)) return;
+      var st = val(it,'status'); if (!/live/i.test(st)) return;        // v2.6: Draft or empty = not published
       var sf = parseDates(val(it,'show_from'))[0]; if (sf && sf > today) return;
       ids[id] = 1;
     });
