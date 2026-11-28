@@ -1,6 +1,8 @@
-/* Akanishta — FEATURED "Coming up" block — v1.3.2, 28 Nov 2026: weekly talks/courses (the "Talks & series" tab) show only
-   when their status cell says Live; Draft or an EMPTY status cell hides them (before, an empty cell counted as Live).
-   Weekend events (the Events sheet) are unchanged. If the tab has no status column at all, nothing is hidden.
+/* Akanishta — FEATURED "Coming up" block — v1.3.3, 28 Nov 2026: the same two-state rule now covers weekend events (the
+   Events sheet) as well — an event shows only when its Status says Live; Draft or an EMPTY Status cell hides it.
+   v1.3.2, 28 Nov 2026: weekly talks/courses (the "Talks & series" tab) show only when their status cell says Live; Draft
+   or an EMPTY status cell hides them (before, an empty cell counted as Live). If a tab has no status column at all,
+   nothing is hidden.
    (v1.3.1, 22 Oct 2026 — on-site booking: Book on talks and events from 1 Jan 2027 opens Ticket Tailor's checkout in a pop-up on our page (tt-onsite-booking.js, loaded on demand); the normal link stays as the fallback. v1.2, 21 Oct 2026 — weekend events: "Weekend Retreat" type (teal) and the optional "End date" column: date range on the tile (9–10 Jan) and in the date line (Sat 9 – Sun 10 Jan), shown until the End date. Fix: the date tile now sits above the generated graphic, whose small type label is hidden when there is a tile (it printed over the date). v1.1, 18 Aug 2026 — Book → goes straight to the booking form; rest of card opens the page)
    Shows the next Featured weekly class (talk / short course) and the next Featured weekend event
    as two "ticket" cards, side by side (stacked on phones).
@@ -162,7 +164,7 @@
     'free half-day':['Free half-day','#4FA35A'],'away day':['Away day','#2E9BB5'],'weekend retreat':['Weekend retreat','#227A72'],'other':['','#C56B45']};
   function pickEvents(evs, col, filt){
     var t0=today();
-    return evs.filter(function(e){ if(!e.Title||!colYes(e,col)) return false; if(low(e.Status)==='draft') return false;
+    return evs.filter(function(e){ if(!e.Title||!colYes(e,col)) return false; if(!isLive(e)) return false;   // v1.3.3: Status must say Live
         if(filt==='free' && !(yes(e.Free)||low(e['Event Type'])==='free half-day')) return false;
         var sf=parseFull(e['Show from']); if(sf&&t0<sf) return false; var d=parseFull(e.Date); e._d=d; e._e=endOf(e,d);
         var last=e._e||d; return !(last && last<t0); })   // a weekend retreat stays until its End date
