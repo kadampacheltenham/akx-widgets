@@ -1,4 +1,8 @@
-/* Akanishta &mdash; shared calendar widget (live Google Calendar feed).   marker AKXCAL_28NOV2026
+/* Akanishta &mdash; shared calendar widget (live Google Calendar feed).   marker AKXCAL_28NOV2026B
+   28 Nov 2026 (b) — Upcoming list (Gen chose option 3): a timed event over several days gets ONE block under a
+   spanning date heading, e.g. "Saturday 16 – Sunday 17 January". Anything else on those days sits inside the same
+   block with its day in the time column ("Sat 10am", "Sun 6pm"); a course on its own just shows "10am".
+   Closures (all-day, several days) are unchanged.
    28 Nov 2026 — events with times that run over more than one day (e.g. a weekend retreat) now show
    properly (before, only on their first day). Month view: one bar running ACROSS the days it covers,
    like Google Calendar (a new bar segment starts on Monday if it crosses into the next week).
@@ -399,22 +403,63 @@
   function drawList(){
     var y=view.getFullYear(), m=view.getMonth(), days=new Date(y,m+1,0).getDate(), html='<div class="list">', any=false, shown={};
     var nextYmd=nextUpYmd();
+    var fLong=new Intl.DateTimeFormat('en-GB',{timeZone:TZ,weekday:'long',day:'numeric',month:'long'});
+    var fWdDay=new Intl.DateTimeFormat('en-GB',{timeZone:TZ,weekday:'long',day:'numeric'});
+    var fWd=new Intl.DateTimeFormat('en-GB',{timeZone:TZ,weekday:'short'});
+    function key(e){ return e.calKey+'|'+e.id; }
+    function spans(e){ return e.dayCount>1 && !e.allDay; }                 /* timed events over several days */
+    function firstOf(e){ var x=parseYmd(e.ymd); x.setDate(x.getDate()-(e.dayN-1)); return x; }
+    function lastOf(e){ var x=parseYmd(e.ymd); x.setDate(x.getDate()+(e.dayCount-e.dayN)); return x; }
+    function spanHead(p,q){ return (p.getMonth()===q.getMonth()) ? fWdDay.format(p)+' &ndash; '+fLong.format(q) : fLong.format(p)+' &ndash; '+fLong.format(q); }
+    function row(e,ymd,idx,tm){
+      var sub = e.dayCount>1 ? spanStr(e) : '';     /* address hidden in list view to save space (mobile) */
+      return '<div class="li" data-ymd="'+ymd+'" data-i="'+idx+'"><span class="dot" style="background:'+e.color+'"></span>'
+        +'<span class="tm">'+tm+'</span>'
+        +'<span><span class="ti">'+esc(e.title)+'</span>'+(sub?'<br><span class="lo">'+sub+'</span>':'')+(e.book?'<br><span class="lo">Booking recommended</span>':'')+'</span></div>';
+    }
+    function group(label, rows, p, q){
+      var lp=ymdLocal(p), lq=ymdLocal(q), past=isPast(lq, eventsOn(lq)), isNext=(nextYmd && nextYmd>=lp && nextYmd<=lq);
+      any=true;
+      return '<div class="dg'+(past?' past':'')+(isNext?' nextday':'')+'"><div class="dl">'+label+'</div>'+rows+'</div>';
+    }
+    var skipTo='';
     for(var dd=1;dd<=days;dd++){
-      var d=new Date(y,m,dd), ymd=y+'-'+pad(m+1)+'-'+pad(dd), evs=eventsOn(ymd), rows='';
+      var d=new Date(y,m,dd), ymd=ymdLocal(d), evs=eventsOn(ymd);
+      if(skipTo && ymd<=skipTo) continue;
+      var starts=evs.filter(function(e){ return spans(e) && !shown[key(e)]; });
+      if(starts.length){
+        /* ONE block under a spanning heading ("Saturday 16 – Sunday 17 January"). Other events on those days sit inside it;
+           when there is more than one entry, each time shows its day ("Sat 10am", "Sun 6pm"). */
+        var p=firstOf(starts[0]), last=ymd;
+        starts.forEach(function(e){ var l=ymdLocal(lastOf(e)); if(l>last) last=l; });
+        for(var grew=true; grew;){ grew=false;                 // a second multi-day event starting inside the block stretches it
+          for(var t=parseYmd(ymd); ymdLocal(t)<=last; t.setDate(t.getDate()+1)){
+            eventsOn(ymdLocal(t)).forEach(function(e){ if(spans(e)){ var l=ymdLocal(lastOf(e)); if(l>last){ last=l; grew=true; } } });
+          }
+        }
+        var items=[];
+        for(var t2=parseYmd(ymd); ymdLocal(t2)<=last; t2.setDate(t2.getDate()+1)){
+          (function(day, yk){ eventsOn(yk).forEach(function(e,idx){
+            if(e.dayCount>1){ if(shown[key(e)]) return; shown[key(e)]=true; }
+            items.push({e:e, yk:yk, idx:idx, day:day});
+          }); })(fWd.format(t2), ymdLocal(t2));
+        }
+        var many=items.length>1, rows='';
+        items.forEach(function(it){
+          var e=it.e, tm;
+          if(e.allDay) tm = e.dayCount>1 ? '' : (many ? it.day+' all day' : 'All day');
+          else tm = (many ? (spans(e) ? fWd.format(new Date(e.start)) : it.day)+' ' : '')+fmtTime(e.start,false);
+          rows+=row(e, it.yk, it.idx, tm);
+        });
+        html+=group(spanHead(p, parseYmd(last)), rows, p, parseYmd(last));
+        skipTo=last; continue;
+      }
+      var rows2='';
       evs.forEach(function(e,idx){
-        var multi = e.dayCount>1;                        /* several days: ONE entry, with the full span underneath */
-        if(multi){ var mk=e.calKey+'|'+e.id; if(shown[mk]) return; shown[mk]=true; }
-        var tm = multi ? (e.allDay ? '' : (e.dayN>1 ? 'Day '+e.dayN : fmtTime(e.start,false))) : fmtTime(e.start,e.allDay);
-        var sub = multi ? spanStr(e) : '';  /* address hidden in list view to save space (mobile) */
-        rows+='<div class="li" data-ymd="'+ymd+'" data-i="'+idx+'"><span class="dot" style="background:'+e.color+'"></span>'
-          +'<span class="tm">'+tm+'</span>'
-          +'<span><span class="ti">'+esc(e.title)+'</span>'+(sub?'<br><span class="lo">'+sub+'</span>':'')+(e.book?'<br><span class="lo">Booking recommended</span>':'')+'</span></div>';
+        if(e.dayCount>1){ if(shown[key(e)]) return; shown[key(e)]=true; }   /* closures: once, with their date range (unchanged) */
+        rows2+=row(e, ymd, idx, e.dayCount>1 ? '' : fmtTime(e.start,e.allDay));
       });
-      if(!rows) continue; any=true;
-      var past=isPast(ymd,evs), isNext=(ymd===nextYmd);
-      html+='<div class="dg'+(past?' past':'')+(isNext?' nextday':'')+'"><div class="dl">'
-        +new Intl.DateTimeFormat('en-GB',{timeZone:TZ,weekday:'long',day:'numeric',month:'long'}).format(d)
-        +'</div>'+rows+'</div>';
+      if(rows2) html+=group(fLong.format(d), rows2, d, d);
     }
     if(!any) html+='<div class="msg">No upcoming events this month.</div>';
     return html+'</div>';
