@@ -1,4 +1,11 @@
-/* Akanishta &mdash; shared calendar widget (live Google Calendar feed).
+/* Akanishta &mdash; shared calendar widget (live Google Calendar feed).   marker AKXCAL_28NOV2026
+   28 Nov 2026 — events with times that run over more than one day (e.g. a weekend retreat) now show
+   properly (before, only on their first day). Month view: one bar running ACROSS the days it covers,
+   like Google Calendar (a new bar segment starts on Monday if it crosses into the next week).
+   Upcoming/list view: ONE entry under its first day with the full span underneath
+   ("Sat 16 Jan, 10am – Sun 17 Jan, 5pm"), the same way closures already show. The pop-up shows the
+   full span too. All-day events over several days (closures) are unchanged. A timed event only counts
+   on a later day if it runs at least 3 hours into it (an evening ending after midnight stays on one day).
    4 Sep 2026 (eve) — view toggle: Upcoming now listed first (still the default), active tab blue #2A66A6 — except the branch preset, which keeps warm coral.
    4 Sep 2026 — the title sits in a tab band at the top of the card (per Gen's sketch),
    Inter as before. Tab colour: sage #A3B18A on the branch preset, tangerine #FC9602
@@ -99,7 +106,7 @@
   + '#akx-cal .wh{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:6px;}'
   + '#akx-cal .wh div{font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:2px 6px;}'
   + '#akx-cal .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;}'
-  + '#akx-cal .cell{min-height:104px;min-width:0;overflow:hidden;border:1px solid var(--line);border-radius:10px;padding:6px 6px 8px;background:#fff;display:flex;flex-direction:column;gap:4px;}'
+  + '#akx-cal .cell{min-height:104px;min-width:0;overflow:visible;border:1px solid var(--line);border-radius:10px;padding:6px 6px 8px;background:#fff;display:flex;flex-direction:column;gap:4px;}'
   + '#akx-cal .cell.other{background:#faf8f4;color:#bcb8b0;}'
   + '#akx-cal .cell.closed{background:#F3F0EA;}'
   /* --- past days: quietly out of the way, still readable --- */
@@ -112,7 +119,7 @@
   + '#akx-cal .cell.today .num{background:var(--coral);color:#fff;border-radius:50%;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;font-weight:600;}'
   + '#akx-cal .ev{font-size:.74rem;line-height:1.2;color:#fff;border-radius:6px;padding:3px 6px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'
   + '#akx-cal .ev .t{opacity:.85;}'
-  + '#akx-cal .more{font-size:.72rem;color:var(--muted);cursor:pointer;padding:1px 4px;}'
+  + '#akx-cal .more{font-size:.72rem;color:var(--muted);cursor:pointer;padding:1px 4px;}#akx-cal .ev.span{position:relative;z-index:2;}#akx-cal .ev.sp{visibility:hidden;pointer-events:none;}#akx-cal .cell.past .ev.span.live{opacity:1;filter:none;}'
   + '#akx-cal .list .dg{border-top:1px solid var(--line);padding:14px 2px;}#akx-cal .list .dg:first-child{border-top:0;}'
   + '#akx-cal .list .dg.past{opacity:.45;}'
   + '#akx-cal .list .dg.nextday .dl{font-weight:700;}'
@@ -180,14 +187,22 @@
             loc:item.location||'', desc:desc, book:book,
             endDate:(allDay&&item.end&&item.end.date)?item.end.date:null};
   }
+  /* one entry per day the event covers; each carries dayN / dayCount (28 Nov 2026) */
   function expand(item, cal){
     var b=base(item,cal); if(!b.start) return [];
-    if(b.allDay && b.endDate){                          // multi-day all-day (e.g. a closure)
-      var out=[], d=parseYmd(b.start), end=parseYmd(b.endDate), g=0;   // end is exclusive
-      while(d<end && g<400){ var o=Object.assign({},b,{ymd:ymdLocal(d)}); out.push(o); d.setDate(d.getDate()+1); g++; }
-      return out;
+    var first, last;
+    if(b.allDay){                                        // all-day: every date up to the (exclusive) end date
+      first=b.start.slice(0,10);
+      var e=parseYmd(b.endDate||first); if(b.endDate) e.setDate(e.getDate()-1);
+      last=ymdLocal(e);
+    } else {                                             // timed: later days count only if it runs 3h+ into them
+      first=ymdOf(b.start,false);
+      last=b.end ? ymdOf(new Date(new Date(b.end).getTime()-3*3600*1000).toISOString(),false) : first;
     }
-    b.ymd=ymdOf(b.start,b.allDay); return [b];
+    if(last<first) last=first;
+    var days=[], d=parseYmd(first), g=0;
+    while(ymdLocal(d)<=last && g<400){ days.push(ymdLocal(d)); d.setDate(d.getDate()+1); g++; }
+    return days.map(function(y,i){ return Object.assign({},b,{ymd:y, dayN:i+1, dayCount:days.length}); });
   }
   function ingest(items, cal){
     items.forEach(function(it){ expand(it,cal).forEach(function(e){
@@ -255,6 +270,11 @@
     }
     return longDate(new Date(startStr))+', '+fmtTime(startStr,false);
   }
+  /* full span of a multi-day event: "Sat 16 Jan, 10am – Sun 17 Jan, 5pm" (timed) or "Sat 16 Jan – Sun 17 Jan" (all-day) */
+  function spanStr(e){
+    if(e.allDay) return rangeStr(e.start,e.endDate,true);
+    return dayMon(new Date(e.start))+', '+fmtTime(e.start,false)+' &ndash; '+dayMon(new Date(e.end))+', '+fmtTime(e.end,false);
+  }
   function loadBanner(){
     var pins=CALS.filter(function(c){return c.pinned;}); if(!pins.length){return;}
     var now=new Date(), t0=new Date(now.getFullYear(),now.getMonth(),now.getDate());
@@ -297,7 +317,9 @@
   }
 
   function openModal(e){
-    var when = e.allDay ? rangeStr(e.start,e.endDate,true) : longDate(new Date(e.start))+'<br>'+fmtTime(e.start,false)+(e.loc?' &middot; '+esc(e.loc):'');
+    var when = e.allDay ? rangeStr(e.start,e.endDate,true)
+             : (e.dayCount>1 ? spanStr(e)+(e.loc?'<br>'+esc(e.loc):'')
+                             : longDate(new Date(e.start))+'<br>'+fmtTime(e.start,false)+(e.loc?' &middot; '+esc(e.loc):''));
     document.getElementById('akx-modal').innerHTML=
       '<button class="x" data-a="close">&times;</button>'
       +'<div class="kick"><span class="dot" style="background:'+e.color+'"></span>'+esc(e.calName)+'</div>'
@@ -329,19 +351,47 @@
     var html='<div class="gridwrap"><div class="wh">'
       +['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(function(d){return '<div>'+d+'</div>';}).join('')+'</div><div class="grid">';
     var first=new Date(y,m,1), start=(first.getDay()+6)%7, gs=new Date(y,m,1-start);
-    var todayYmd=ymdLocal(new Date()), nextYmd=nextUpYmd();
+    var todayYmd=ymdLocal(new Date()), nextYmd=nextUpYmd(), nowMs=Date.now();
+    var days=[]; for(var k=0;k<42;k++){ var dk=new Date(gs); dk.setDate(gs.getDate()+k); days.push(dk); }
+    /* timed events over several days: one bar per week row, running across their days. Each week row
+       hands out "lanes" so a bar sits at the same height on every day it crosses (28 Nov 2026). */
+    function spans(e){ return e.dayCount>1 && !e.allDay; }
+    var rows=[];
+    for(var r=0;r<6;r++){
+      var segs={}, list=[], lanes=[];
+      for(var c0=0;c0<7;c0++){ (function(c0){ eventsOn(ymdLocal(days[r*7+c0])).forEach(function(e){ if(!spans(e)) return;
+        var key=e.calKey+'|'+e.id; if(!segs[key]){ segs[key]={s:c0,e:c0,ev:e}; list.push(segs[key]); } else segs[key].e=c0; }); })(c0); }
+      list.sort(function(a,b){ return a.s-b.s || (a.ev.start||'').localeCompare(b.ev.start||''); })
+          .forEach(function(sg){ var L=0; while(L<lanes.length && lanes[L]>=sg.s) L++; lanes[L]=sg.e; sg.lane=L; });
+      rows.push(list);
+    }
     for(var i=0;i<42;i++){
-      var d=new Date(gs); d.setDate(gs.getDate()+i);
+      var d=days[i];
       var ymd=ymdLocal(d), other=d.getMonth()!==m, evs=eventsOn(ymd);
       var closed=evs.some(function(e){return e.pinned;});
       var past=isPast(ymd,evs), isNext=(ymd===nextYmd);
       html+='<div class="cell'+(other?' other':'')+(closed?' closed':'')+(past?' past':'')
            +(isNext?' nextday':'')+(ymd===todayYmd?' today':'')+'"><div class="num">'+d.getDate()+'</div>';
-      evs.slice(0,3).forEach(function(e,idx){
-        html+='<div class="ev" data-ymd="'+ymd+'" data-i="'+idx+'" style="background:'+e.color+(e.pinned?';color:#4a4740':'')+'">'
+      var col=i%7, here=rows[Math.floor(i/7)].filter(function(sg){ return sg.s<=col && col<=sg.e; }), top=-1, lines=0;
+      here.forEach(function(sg){ if(sg.lane>top) top=sg.lane; });
+      for(var L=0; L<=top; L++, lines++){
+        var sg=here.filter(function(x){ return x.lane===L; })[0];
+        if(sg && sg.s===col){                            // the bar starts in this cell and runs right across its days
+          var en=evs.filter(function(z){ return z.calKey===sg.ev.calKey && z.id===sg.ev.id; })[0], n=sg.e-sg.s+1;
+          var opens=en.dayN===1, closes=(en.dayN+n-1)>=en.dayCount, live=new Date(en.end).getTime()>nowMs;
+          html+='<div class="ev span'+(live?' live':'')+'" data-ymd="'+ymd+'" data-i="'+evs.indexOf(en)+'" style="background:'+en.color
+            +';width:calc('+n+'00% + '+((n-1)*20)+'px);border-radius:'+(opens?'6px':'0')+' '+(closes?'6px 6px':'0 0')+' '+(opens?'6px':'0')+'">'
+            +(opens?'<span class="t">'+fmtTime(en.start,false)+'</span> ':'')+esc(en.title)+'</div>';
+        } else {                                         // keeps the lane level under a bar from an earlier day
+          html+='<div class="ev sp" aria-hidden="true">&nbsp;</div>';
+        }
+      }
+      var rest=evs.filter(function(e){ return !spans(e); }), room=Math.max(0,3-lines);
+      rest.slice(0,room).forEach(function(e){
+        html+='<div class="ev" data-ymd="'+ymd+'" data-i="'+evs.indexOf(e)+'" style="background:'+e.color+(e.pinned?';color:#4a4740':'')+'">'
           +(e.allDay?'':'<span class="t">'+fmtTime(e.start,false)+'</span> ')+esc(e.title)+'</div>';
       });
-      if(evs.length>3) html+='<div class="more" data-a="list">+'+(evs.length-3)+' more</div>';
+      if(rest.length>room) html+='<div class="more" data-a="list">+'+(rest.length-room)+' more</div>';
       html+='</div>';
     }
     return html+'</div></div>';
@@ -352,10 +402,10 @@
     for(var dd=1;dd<=days;dd++){
       var d=new Date(y,m,dd), ymd=y+'-'+pad(m+1)+'-'+pad(dd), evs=eventsOn(ymd), rows='';
       evs.forEach(function(e,idx){
-        var multi = e.allDay && e.endDate && (parseYmd(e.endDate)-parseYmd(e.start) > 86400000);
-        if(multi){ if(shown[e.id]) return; shown[e.id]=true; }
-        var tm = multi ? '' : fmtTime(e.start,e.allDay);
-        var sub = multi ? rangeStr(e.start,e.endDate,true) : '';  /* address hidden in list view to save space (mobile) */
+        var multi = e.dayCount>1;                        /* several days: ONE entry, with the full span underneath */
+        if(multi){ var mk=e.calKey+'|'+e.id; if(shown[mk]) return; shown[mk]=true; }
+        var tm = multi ? (e.allDay ? '' : (e.dayN>1 ? 'Day '+e.dayN : fmtTime(e.start,false))) : fmtTime(e.start,e.allDay);
+        var sub = multi ? spanStr(e) : '';  /* address hidden in list view to save space (mobile) */
         rows+='<div class="li" data-ymd="'+ymd+'" data-i="'+idx+'"><span class="dot" style="background:'+e.color+'"></span>'
           +'<span class="tm">'+tm+'</span>'
           +'<span><span class="ti">'+esc(e.title)+'</span>'+(sub?'<br><span class="lo">'+sub+'</span>':'')+(e.book?'<br><span class="lo">Booking recommended</span>':'')+'</span></div>';
