@@ -1,4 +1,7 @@
 /* Akanishta &mdash; TALKS & SHORT COURSES widget  [23 Aug 2026: swirl motif option E — opacity .28, 187.5% scale] [23 Aug: "Book your Spot" button; drop-in price moved to the left column; "Online discounts available"]
+   [28 Nov 2026 — v1.8] The status cell has TWO states only: a talk or course shows when its status says Live.
+   Draft — or an EMPTY status cell — hides it. (Before, an empty cell counted as Live, so a row published itself
+   unless someone chose Draft.) If the tab has no status column at all, nothing is hidden.
    [28 Nov 2026 — v1.7] Public talk buttons at a branch venue (Tewkesbury, Cirencester...) now name the town, as short
    course buttons already do: "Tewkesbury | Wed | 06/01" (was "Wed | 06/01 | 18:30", so the town was missing).
    Cheltenham talk buttons are unchanged ("Mon | 04/01 | 18:30"); short course buttons are unchanged.
@@ -332,9 +335,11 @@
     if(!dates.length) return null;
     return dates[dates.length-1];   // v1.6: the year is already right, so no roll-forward guesswork
   }
+  /* v1.8 — the row's status cell; null means the tab has no status column (then nothing is hidden) */
+  function statusOf(it){ for(var k in it){ if(/^status$/i.test(k)) return it[k]||''; } return null; }
   function isVisible(it, classes, today){
     if(!it.title) return false;
-    if(it.status && !/live/i.test(it.status)) return false;        // draft/hidden
+    var st=statusOf(it); if(st!==null && !/live/i.test(st)) return false;   // v1.8: Live shows; Draft or an empty cell hides
     var sf=parseFullDate(it.show_from); if(sf){ sf.setHours(0,0,0,0); if(today<sf) return false; }  // not yet
     var last=lastClassDate(classes, sf); if(last){ last.setHours(0,0,0,0); if(today>last) return false; } // finished
     return true;
