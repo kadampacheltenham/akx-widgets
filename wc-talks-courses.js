@@ -1,4 +1,8 @@
 /* Akanishta &mdash; TALKS & SHORT COURSES widget  [23 Aug 2026: swirl motif option E — opacity .28, 187.5% scale] [23 Aug: "Book your Spot" button; drop-in price moved to the left column; "Online discounts available"]
+   [28 Nov 2026 — v1.9] "Choose a class →" and its buttons stay on ONE line wherever they fit. A row that is too wide
+   (the town names on public-talk buttons made it so) is first drawn a little tighter — slightly smaller buttons — and
+   only if it still doesn't fit does the label sit on its own line above the buttons, with tidy spacing. Rows that
+   already fit (short courses) are untouched. Phones are unchanged.
    [28 Nov 2026 — v1.8] The status cell has TWO states only: a talk or course shows when its status says Live.
    Draft — or an EMPTY status cell — hides it. (Before, an empty cell counted as Live, so a row published itself
    unless someone chose Draft.) If the tab has no status column at all, nothing is hidden.
@@ -171,6 +175,9 @@
   .picker.inline .pk-chip{margin:0;}
   .tabs{display:flex;gap:10px;flex-wrap:wrap;}
   .picker.inline .tabs{flex:0 1 auto;} .picker.inline.center .tabs{justify-content:center;}
+  /* v1.9 — a row too wide for one line: 'tight' = slightly smaller buttons; 'stack' = label on its own line above them (see fitPickers) */
+  .picker.inline.tight .tabs{gap:7px;} .picker.inline.tight .tab-btn{padding:0 11px;font-size:.85rem;gap:6px;}
+  .picker.inline.stack{display:block;} .picker.inline.stack .pk-chip{display:flex;min-height:0;margin:0 0 10px;}
   .tab-btn{flex:0 0 auto;min-height:44px;border:1.5px solid #e2ddd2;background:#fff;color:var(--ink);font-size:.9rem;font-weight:600;padding:0 16px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;}
   .tab-btn .pin{width:9px;height:9px;border-radius:50%;background:#4E938C;} .tab-btn.ciren .pin{background:#7AA84A;}
   .tab-btn.on{font-weight:800;}
@@ -616,6 +623,27 @@
       });});
     });
     colourTitles(root);
+    /* v1.9 — fit each "Choose a class" row now, and again when the width or the fonts change, or more cards are shown */
+    fitPickers(root);
+    if(!root._akxFit){ root._akxFit=1; var _ft; window.addEventListener('resize',function(){ clearTimeout(_ft); _ft=setTimeout(function(){ fitPickers(root); },150); });
+      if(document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ fitPickers(root); }); }
+    var _sa=root.querySelector('#pgShowAll'); if(_sa) _sa.addEventListener('click',function(){ setTimeout(function(){ fitPickers(root); },0); });
+  }
+  /* v1.9 — keep "Choose a class →" and its buttons on one line where they fit; see the 'tight' / 'stack' styles */
+  function oneLine(pk){
+    var chip=pk.querySelector('.pk-chip'), b=pk.querySelectorAll('.tab-btn'); if(!chip||!b.length) return true;
+    var c=chip.getBoundingClientRect(), f=b[0].getBoundingClientRect(), l=b[b.length-1].getBoundingClientRect();
+    if(!c.width) return true;                                                // not on screen (e.g. behind "Show more"): leave it
+    return Math.abs((c.top+c.height/2)-(f.top+f.height/2))<8 && Math.abs(l.top-f.top)<4;
+  }
+  function fitPickers(root){
+    var phone=window.matchMedia && window.matchMedia('(max-width:640px)').matches;
+    root.querySelectorAll('.picker.inline').forEach(function(pk){
+      pk.classList.remove('tight','stack'); if(phone) return;                // phones already put the label above (640px rules)
+      if(oneLine(pk)) return;
+      pk.classList.add('tight'); if(oneLine(pk)) return;
+      pk.classList.remove('tight'); pk.classList.add('stack');
+    });
   }
   function csvUrl(sheet){return 'https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv&headers=1&sheet='+encodeURIComponent(sheet);}
   var DEFAULT_HEAD = 'Talks &amp; Short Courses';
